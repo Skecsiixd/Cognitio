@@ -19,16 +19,6 @@ object SupabaseProvider {
         install(Postgrest)
     }
 
-    /** Biztosítja, hogy van bejelentkezett felhasználó. Ha nincs, belép az egy userrel. */
-    suspend fun ensureSignedIn() {
-        client.auth.awaitInitialization()          // betölti az elmentett munkamenetet
-        if (client.auth.currentSessionOrNull() == null) {
-            client.auth.signInWith(Email) {
-                email = BuildConfig.APP_USER_EMAIL
-                password = BuildConfig.APP_USER_PASSWORD
-            }
-        }
-    }
 
     suspend fun addTestResult(testType: String, score: Double, date: String) {
         client.from("Results").insert(

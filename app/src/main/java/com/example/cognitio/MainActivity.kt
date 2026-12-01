@@ -2,16 +2,20 @@ package com.example.cognitio
 
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,6 +49,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.cognitio.data.SupabaseProvider
 import com.example.cognitio.ui.theme.CognitioTheme
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -186,39 +191,82 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
+        var signedIn by rememberSaveable { mutableStateOf(false) }
 
 
 
         when (val status = sessionStatus) {
             is SessionStatus.Initializing -> Text("betoltes...")
-            is SessionStatus.Authenticated ->
+            is SessionStatus.Authenticated -> {
                 Text("Bejelentkezve: ${status.session.user?.email ?: ""}")
+                signedIn = true
+            }
 
-            is SessionStatus.NotAuthenticated -> Text("nincs bejelentkezve")
+            is SessionStatus.NotAuthenticated -> {
+                Text("nincs bejelentkezve")
+                signedIn = false
+            }
+
             is SessionStatus.RefreshFailure -> Text("hiba")
         }
 
         val scope = rememberCoroutineScope()
 
-        Button(onClick = {
-            scope.launch {
-                SupabaseProvider.client.auth.signOut()
+        if (signedIn) {
+            Button(onClick = {
+                scope.launch {
+                    SupabaseProvider.client.auth.signOut()
+                }
+            }) {
+                Text("SIGN OUT")
             }
-        }) {
-            Text("SIGN OUT")
-        }
-        Button(onClick = {
-            scope.launch {
-                SupabaseProvider.ensureSignedIn()
-            }
-        }) {
-            Text("LOG IN (test)")
-        }
+        } else {
 
+            var email by rememberSaveable { mutableStateOf("") }
+            var password by rememberSaveable { mutableStateOf("") }
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("email") },
+                singleLine = true,
+                keyboardActions = KeyboardActions(
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("jelszo") },
+                singleLine = true,
+                keyboardActions = KeyboardActions(
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(onClick = {
+                scope.launch {
+                    try {
+                        SupabaseProvider.client.auth.signInWith(Email) {
+                            this.email = email.trim()
+                            this.password = password
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "sikertelen bejelentkezes", Toast.LENGTH_SHORT)
+                            .show()
+                    }
+                }
+            }) {
+                Text("LOG IN")
+            }
+
+
+        }
 
 
         if (hasAccess) {
-            Text("Van engedely!", fontSize = 50.sp)
+            Text("Van engedely", fontSize = 50.sp)
         } else {
             Text("Nincs engedely")
             Button(onClick = { openUsageAccessSettings(context) }) {
