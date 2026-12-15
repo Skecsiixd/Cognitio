@@ -184,107 +184,100 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var hasAccess by remember { mutableStateOf(hasUsageAccess(context)) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasAccess = hasUsageAccess(context) }
-    var showSDMT by remember { mutableStateOf(false) }
-    if (showSDMT) {
-        SDMT()
-    } else {
-        Column(
-            modifier = modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
-            var signedIn by rememberSaveable { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
+        var signedIn by rememberSaveable { mutableStateOf(false) }
 
 
 
-            when (val status = sessionStatus) {
-                is SessionStatus.Initializing -> Text("betoltes...")
-                is SessionStatus.Authenticated -> {
-                    Text("Bejelentkezve: ${status.session.user?.email ?: ""}")
-                    signedIn = true
-                }
-
-                is SessionStatus.NotAuthenticated -> {
-                    Text("nincs bejelentkezve")
-                    signedIn = false
-                }
-
-                is SessionStatus.RefreshFailure -> Text("hiba")
+        when (val status = sessionStatus) {
+            is SessionStatus.Initializing -> Text("betoltes...")
+            is SessionStatus.Authenticated -> {
+                Text("Bejelentkezve: ${status.session.user?.email ?: ""}")
+                signedIn = true
             }
 
-            val scope = rememberCoroutineScope()
+            is SessionStatus.NotAuthenticated -> {
+                Text("nincs bejelentkezve")
+                signedIn = false
+            }
 
-            if (signedIn) {
-                Button(onClick = {
-                    scope.launch {
-                        SupabaseProvider.client.auth.signOut()
-                    }
-                }) {
-                    Text("SIGN OUT")
+            is SessionStatus.RefreshFailure -> Text("hiba")
+        }
+
+        val scope = rememberCoroutineScope()
+
+        if (signedIn) {
+            Button(onClick = {
+                scope.launch {
+                    SupabaseProvider.client.auth.signOut()
                 }
-            } else {
+            }) {
+                Text("SIGN OUT")
+            }
+        } else {
 
-                var email by rememberSaveable { mutableStateOf("") }
-                var password by rememberSaveable { mutableStateOf("") }
+            var email by rememberSaveable { mutableStateOf("") }
+            var password by rememberSaveable { mutableStateOf("") }
 
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("email") },
-                    singleLine = true,
-                    keyboardActions = KeyboardActions(
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("email") },
+                singleLine = true,
+                keyboardActions = KeyboardActions(
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("jelszo") },
-                    singleLine = true,
-                    keyboardActions = KeyboardActions(
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("jelszo") },
+                singleLine = true,
+                keyboardActions = KeyboardActions(
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                Button(onClick = {
-                    scope.launch {
-                        try {
-                            SupabaseProvider.client.auth.signInWith(Email) {
-                                this.email = email.trim()
-                                this.password = password
-                            }
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "sikertelen bejelentkezes", Toast.LENGTH_SHORT)
-                                .show()
+            Button(onClick = {
+                scope.launch {
+                    try {
+                        SupabaseProvider.client.auth.signInWith(Email) {
+                            this.email = email.trim()
+                            this.password = password
                         }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "sikertelen bejelentkezes", Toast.LENGTH_SHORT)
+                            .show()
                     }
-                }) {
-                    Text("LOG IN")
                 }
-
-
+            }) {
+                Text("LOG IN")
             }
 
 
-            if (hasAccess) {
-                Text("Van engedely", fontSize = 50.sp)
-            } else {
-                Text("Nincs engedely")
-                Button(onClick = { openUsageAccessSettings(context) }) {
-                    Text("Használati hozzáférés engedélyezése")
-                }
-            }
+        }
 
 
-
-            Button(onClick = { showSDMT = true }) {
-                Text("jatekxd")
+        if (hasAccess) {
+            Text("Van engedely", fontSize = 50.sp)
+        } else {
+            Text("Nincs engedely")
+            Button(onClick = { openUsageAccessSettings(context) }) {
+                Text("Használati hozzáférés engedélyezése")
             }
         }
+
+
     }
 }
+
 
 @Preview(showBackground = true)
 @Composable

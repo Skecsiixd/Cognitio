@@ -137,6 +137,11 @@ fun DatePage(modifier: Modifier = Modifier, SelectedDate: LocalDate?) {
                         fontStyle = FontStyle.Italic
                     )
 
+                    "SDMT" -> Text(
+                        "SDMT pontszam: ${it.score.toInt()}", fontSize = 30.sp,
+                        fontStyle = FontStyle.Italic
+                    )
+
                     "WORDPLAY" -> Text(
                         "Megjegyzett szavak: ${it.score.toInt()}", fontSize = 30.sp,
                         fontStyle = FontStyle.Italic

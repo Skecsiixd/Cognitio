@@ -53,7 +53,7 @@ const val TEST_DURATION_MS = 60_000L
 
 
 @Composable
-fun SDMT() {
+fun SDMT(onFinished: (finalScore: Int) -> Unit, onExit: () -> Unit) {
 
     val startTime = rememberSaveable { SystemClock.elapsedRealtime() }
 
@@ -167,7 +167,13 @@ fun SDMT() {
                 Text("Helyes válaszok: $correct")
                 val accuracyf: Float = correct.toFloat() / turn.toFloat() * 100f
                 val accuracy: Int = accuracyf.roundToInt()
+                val netscore = correct - (turn - correct)
                 Text("Pontosság: $accuracy%")
+                Text("Netto Pontszam (Hibazasok pontlevonassal jarnak): $netscore")
+                onFinished(netscore)
+                Button(onClick = { onExit() }, modifier = Modifier.size(200.dp)) {
+                    Text("SHOW", fontSize = 25.sp)
+                }
             }
         }
     }
