@@ -27,7 +27,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.cognitio.data.SupabaseProvider
 import com.example.cognitio.data.TestResult
-
 import com.kizitonwose.calendar.compose.HorizontalCalendar
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.DayPosition
@@ -108,11 +107,16 @@ fun DatePage(modifier: Modifier = Modifier, SelectedDate: LocalDate?) {
     var results by remember { mutableStateOf<List<TestResult>>(emptyList()) }
 
 
+
+
+
+
     Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+
         Text(SelectedDate.toString(), fontSize = 50.sp)
         Text("Eredmenyek: ", fontSize = 30.sp)
         LaunchedEffect(Unit) {

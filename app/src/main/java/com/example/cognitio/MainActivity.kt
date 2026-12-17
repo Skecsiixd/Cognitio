@@ -1,28 +1,24 @@
 package com.example.cognitio
 
 import android.os.Bundle
-import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults.colors
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -49,11 +45,8 @@ import androidx.navigation.compose.rememberNavController
 import com.example.cognitio.data.SupabaseProvider
 import com.example.cognitio.ui.theme.CognitioTheme
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 
 
 class MainActivity : ComponentActivity() {
@@ -71,14 +64,34 @@ class MainActivity : ComponentActivity() {
 @PreviewScreenSizes
 @Composable
 fun CognitioApp() {
-    val navController = rememberNavController()
+    val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
 
-    NavHost(navController = navController, startDestination = "main") {
-        composable("main") {
-            MainScaffold(onBeginTest = { navController.navigate("night_test") })
+    when (sessionStatus) {
+        is SessionStatus.Initializing -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
         }
-        composable("night_test") {
-            NightTest { navController.popBackStack() }
+
+        is SessionStatus.Authenticated -> {
+            val navController = rememberNavController()
+
+            NavHost(navController = navController, startDestination = "main") {
+                composable("main") {
+                    MainScaffold(onBeginTest = { navController.navigate("night_test") })
+                }
+                composable("night_test") {
+                    NightTest { navController.popBackStack() }
+                }
+            }
+        }
+
+        is SessionStatus.NotAuthenticated,
+        is SessionStatus.RefreshFailure -> {
+            LoginScreen()
         }
     }
 }
@@ -152,7 +165,14 @@ fun ScreenTimeElement(modifier: Modifier = Modifier) {
 
 @Composable
 fun HomeScreen(modifier: Modifier = Modifier, onBeginTest: () -> Unit) {
+    val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
+    val username = when (val status = sessionStatus) {
+        is SessionStatus.Authenticated -> status.session.user?.email?.substringBefore('@')
+            ?.replaceFirstChar { it.uppercaseChar() }
+            ?: "Felhasználó"
 
+        else -> "Vendég"
+    }
 
     Column(
         modifier = modifier
@@ -160,7 +180,11 @@ fun HomeScreen(modifier: Modifier = Modifier, onBeginTest: () -> Unit) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Jo napot!", fontSize = 20.sp)
+
+        Text(
+            "Jo napot, $username!",
+            fontSize = 20.sp
+        )
         ProvideTextStyle(TextStyle(fontSize = 24.sp)) {
             ScreenTimeElement()
         }
@@ -182,6 +206,10 @@ fun ResultsScreen(modifier: Modifier = Modifier) {
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var hasAccess by remember { mutableStateOf(hasUsageAccess(context)) }
+    val scope = rememberCoroutineScope()
+    val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
+    val signedIn = sessionStatus is SessionStatus.Authenticated
+
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasAccess = hasUsageAccess(context) }
 
@@ -190,27 +218,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val sessionStatus by SupabaseProvider.client.auth.sessionStatus.collectAsState()
-        var signedIn by rememberSaveable { mutableStateOf(false) }
-
-
-
-        when (val status = sessionStatus) {
-            is SessionStatus.Initializing -> Text("betoltes...")
-            is SessionStatus.Authenticated -> {
-                Text("Bejelentkezve: ${status.session.user?.email ?: ""}")
-                signedIn = true
-            }
-
-            is SessionStatus.NotAuthenticated -> {
-                Text("nincs bejelentkezve")
-                signedIn = false
-            }
-
-            is SessionStatus.RefreshFailure -> Text("hiba")
-        }
-
-        val scope = rememberCoroutineScope()
 
         if (signedIn) {
             Button(onClick = {
@@ -220,51 +227,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }) {
                 Text("SIGN OUT")
             }
-        } else {
-
-            var email by rememberSaveable { mutableStateOf("") }
-            var password by rememberSaveable { mutableStateOf("") }
-
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("email") },
-                singleLine = true,
-                keyboardActions = KeyboardActions(
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("jelszo") },
-                singleLine = true,
-                keyboardActions = KeyboardActions(
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Button(onClick = {
-                scope.launch {
-                    try {
-                        SupabaseProvider.client.auth.signInWith(Email) {
-                            this.email = email.trim()
-                            this.password = password
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "sikertelen bejelentkezes", Toast.LENGTH_SHORT)
-                            .show()
-                    }
-                }
-            }) {
-                Text("LOG IN")
-            }
-
-
         }
-
-
         if (hasAccess) {
             Text("Van engedely", fontSize = 50.sp)
         } else {

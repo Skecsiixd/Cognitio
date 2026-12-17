@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,13 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+
+
+enum class SDMTPhase {
+    TUTORIAL,
+    PLAYING,
+    FINISHED
+}
 
 enum class Sym(@param:DrawableRes val icon: Int) {
     TRIANGLE(R.drawable.triangle),
@@ -53,128 +61,162 @@ const val TEST_DURATION_MS = 60_000L
 
 
 @Composable
+private fun Tutorial(clickFun: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("elvan magyarazva hogy mivan")
+        Button(onClick = { clickFun() }, modifier = Modifier.size(200.dp)) {
+            Text("SHOW", fontSize = 25.sp)
+        }
+    }
+}
+
+@Composable
 fun SDMT(onFinished: (finalScore: Int) -> Unit, onExit: () -> Unit) {
 
-    val startTime = rememberSaveable { SystemClock.elapsedRealtime() }
 
     var remaining by rememberSaveable { mutableLongStateOf(TEST_DURATION_MS / 1000L) }
     var correct by rememberSaveable { mutableIntStateOf(0) }
     var turn by rememberSaveable { mutableIntStateOf(0) }
-    var shownAt by rememberSaveable { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+
     val timebetween = rememberSaveable { mutableListOf<Long>() }
+    var currentphase by rememberSaveable { mutableStateOf(SDMTPhase.TUTORIAL) }
 
-    if (remaining != 0L) {
-
-        LaunchedEffect(Unit) {
-            while (true) {
-                val left = TEST_DURATION_MS - (SystemClock.elapsedRealtime() - startTime)
-                if (left <= 0) break
-                remaining = (left + 999) / 1000
-                delay(200.milliseconds)
-            }
-            remaining = 0
+    when (currentphase) {
+        SDMTPhase.TUTORIAL -> {
+            Tutorial { currentphase = SDMTPhase.PLAYING }
         }
 
+        SDMTPhase.PLAYING -> {
+            val startTime = rememberSaveable { SystemClock.elapsedRealtime() }
+            var shownAt by rememberSaveable { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    val left = TEST_DURATION_MS - (SystemClock.elapsedRealtime() - startTime)
+                    if (left <= 0) break
+                    remaining = (left + 999) / 1000
+                    delay(200.milliseconds)
+                }
+                remaining = 0
+            }
 
-        val key = rememberSaveable { newKey() }
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+            val key = rememberSaveable { newKey() }
 
-            Text(remaining.toString() + "s", fontSize = 40.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                key.entries.sortedBy { it.value }.forEach { (sym, i) ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            painterResource(sym.icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp)
+
+                Text(remaining.toString() + "s", fontSize = 40.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    key.entries.sortedBy { it.value }.forEach { (sym, i) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                painterResource(sym.icon),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Text(i.toString(), fontSize = 30.sp)
+                        }
+                    }
+                }
+                Text("SELECTED: ")
+                var selectedelement by rememberSaveable {
+                    mutableIntStateOf(
+                        Random.nextInt(
+                            0,
+                            9
                         )
-                        Text(i.toString(), fontSize = 30.sp)
-                    }
-                }
-            }
-            Text("SELECTED: ")
-            var selectedelement by rememberSaveable {
-                mutableIntStateOf(
-                    Random.nextInt(
-                        0,
-                        9
                     )
+                }
+                var prevelement: Int
+
+                Icon(
+                    painterResource(key.keys.elementAt(selectedelement).icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(100.dp)
                 )
-            }
-            var prevelement: Int
-
-            Icon(
-                painterResource(key.keys.elementAt(selectedelement).icon),
-                contentDescription = null,
-                modifier = Modifier.size(100.dp)
-            )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                items((1..9).toList()) { szam ->
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    items((1..9).toList()) { szam ->
 
 
-                    Button(
+                        Button(
 
-                        onClick = {
-                            val now = SystemClock.elapsedRealtime()
-                            timebetween.add(now - shownAt)
-                            shownAt = now
-                            if (szam == key.values.elementAt(selectedelement)) {
-                                correct++
-                            }
+                            onClick = {
+                                val now = SystemClock.elapsedRealtime()
+                                timebetween.add(now - shownAt)
+                                shownAt = now
+                                if (szam == key.values.elementAt(selectedelement)) {
+                                    correct++
+                                }
 
-                            prevelement = selectedelement
-                            while (selectedelement == prevelement) {
-                                selectedelement = Random.nextInt(0, 9)
-                            }
-                            turn++
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1.3f),
+                                prevelement = selectedelement
+                                while (selectedelement == prevelement) {
+                                    selectedelement = Random.nextInt(0, 9)
+                                }
+                                turn++
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1.3f),
 
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Text(szam.toString(), fontSize = 30.sp)
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text(szam.toString(), fontSize = 30.sp)
+                        }
                     }
+
                 }
 
             }
-
         }
 
-    } else {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (turn == 0) {
-                Text("nem adtal meg semmit")
-            } else {
-                Text("Átlagos reakcióidő: ${"%.1f".format(timebetween.average() / 1000)} mp")
-                Text("Helyes válaszok: $correct")
-                val accuracyf: Float = correct.toFloat() / turn.toFloat() * 100f
-                val accuracy: Int = accuracyf.roundToInt()
-                val netscore = correct - (turn - correct)
-                Text("Pontosság: $accuracy%")
-                Text("Netto Pontszam (Hibazasok pontlevonassal jarnak): $netscore")
-                onFinished(netscore)
+        SDMTPhase.FINISHED -> {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (turn == 0) {
+                    Text("nem adtal meg semmit")
+                    LaunchedEffect(Unit) {
+                        onFinished(0)
+                    }
+                } else {
+                    Text("Átlagos reakcióidő: ${"%.1f".format(timebetween.average() / 1000)} mp")
+                    Text("Helyes válaszok: $correct")
+                    val accuracyf: Float = correct.toFloat() / turn.toFloat() * 100f
+                    val accuracy: Int = accuracyf.roundToInt()
+                    val netscore = correct - (turn - correct)
+                    Text("Pontosság: $accuracy%")
+                    Text("Netto Pontszam (Hibazasok pontlevonassal jarnak): $netscore")
+                    LaunchedEffect(Unit) {
+                        onFinished(netscore)
+                    }
+
+
+                }
+
                 Button(onClick = { onExit() }, modifier = Modifier.size(200.dp)) {
                     Text("SHOW", fontSize = 25.sp)
                 }
             }
         }
+    }
+
+    if (remaining == 0L) {
+        currentphase = SDMTPhase.FINISHED
     }
 }

@@ -27,7 +27,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // ← új: a kulcsok elérhetők lesznek BuildConfig.* néven
+
         buildConfigField(
             "String",
             "SUPABASE_URL",
@@ -38,16 +38,7 @@ android {
             "SUPABASE_KEY",
             "\"${localProps.getProperty("SUPABASE_KEY", "")}\""
         )
-        buildConfigField(
-            "String",
-            "APP_USER_EMAIL",
-            "\"${localProps.getProperty("APP_USER_EMAIL", "")}\""
-        )
-        buildConfigField(
-            "String",
-            "APP_USER_PASSWORD",
-            "\"${localProps.getProperty("APP_USER_PASSWORD", "")}\""
-        )
+
     }
 
     buildTypes {
