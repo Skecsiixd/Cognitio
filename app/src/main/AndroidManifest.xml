@@ -13,6 +13,7 @@
         android:theme="@style/Theme.Cognitio">
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:theme="@style/Theme.Cognitio"
             android:windowSoftInputMode="adjustResize">

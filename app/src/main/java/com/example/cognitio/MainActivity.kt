@@ -2,23 +2,26 @@ package com.example.cognitio
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults.colors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -29,9 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -47,6 +48,7 @@ import com.example.cognitio.ui.theme.CognitioTheme
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 
 class MainActivity : ComponentActivity() {
@@ -84,6 +86,7 @@ fun CognitioApp() {
                     MainScaffold(onBeginTest = { navController.navigate("night_test") })
                 }
                 composable("night_test") {
+                    BackHandler { }
                     NightTest { navController.popBackStack() }
                 }
             }
@@ -99,46 +102,40 @@ fun CognitioApp() {
 @Composable
 private fun MainScaffold(onBeginTest: () -> Unit) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
-    val backgroundColor = Color(0xFFF7F1E5)
 
-    NavigationSuiteScaffold(
-        containerColor = backgroundColor,
-        navigationSuiteColors = colors(backgroundColor),
-        navigationSuiteItems = {
-            AppDestinations.entries.forEach {
-                item(
-                    icon = { Icon(painterResource(it.icon), contentDescription = it.label) },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
-                )
-            }
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = backgroundColor
-        ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
             when (currentDestination) {
-                AppDestinations.HOME -> HomeScreen(
-                    onBeginTest = onBeginTest,
-                    modifier = Modifier.padding(innerPadding)
-                )
-
-                AppDestinations.RESULTS -> ResultsScreen(Modifier.padding(innerPadding))
-                AppDestinations.SETTINGS -> SettingsScreen(Modifier.padding(innerPadding))
+                AppDestinations.HOME -> HomeScreen(onBeginTest = onBeginTest)
+                AppDestinations.RESULTS -> ResultsScreen()
+                AppDestinations.SETTINGS -> SettingsScreen()
             }
         }
+        CognitioBottomBar(
+            current = currentDestination,
+            onSelect = { currentDestination = it }
+        )
     }
 }
+
 
 enum class AppDestinations(
     val label: String,
     val icon: Int,
 ) {
     HOME("Főoldal", R.drawable.ic_home),
-    RESULTS("Eredmények", R.drawable.ic_favorite),
-    SETTINGS("Beállítások", R.drawable.ic_account_box),
+    RESULTS("Eredmények", R.drawable.ic_results),
+    SETTINGS("Beállítások", R.drawable.ic_settings),
 
 }
 
@@ -169,10 +166,11 @@ fun HomeScreen(modifier: Modifier = Modifier, onBeginTest: () -> Unit) {
     val username = when (val status = sessionStatus) {
         is SessionStatus.Authenticated -> status.session.user?.email?.substringBefore('@')
             ?.replaceFirstChar { it.uppercaseChar() }
-            ?: "Felhasználó"
+            ?: " "
 
-        else -> "Vendég"
+        else -> "guest"
     }
+    var showtestbutton by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
     Column(
         modifier = modifier
@@ -188,8 +186,17 @@ fun HomeScreen(modifier: Modifier = Modifier, onBeginTest: () -> Unit) {
         ProvideTextStyle(TextStyle(fontSize = 24.sp)) {
             ScreenTimeElement()
         }
-        Button(onClick = { onBeginTest() }, modifier = Modifier.size(200.dp)) {
-            Text("BEGIN TEST", fontSize = 25.sp)
+        LaunchedEffect(Unit) {
+            val results = SupabaseProvider.getTestResults()
+            showtestbutton = !results.any { it.testDate == LocalDate.now().toString() }
+        }
+        when (showtestbutton) {
+            null -> CircularProgressIndicator()
+            true -> Button(onClick = { onBeginTest() }, modifier = Modifier.size(200.dp)) {
+                Text("BEGIN TEST", fontSize = 25.sp)
+            }
+
+            false -> Text("mara megvan a teszt koszi ugyi vagy")
         }
     }
 

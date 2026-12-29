@@ -33,13 +33,52 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
-
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 
 private enum class PVASATPhase {
     TUTORIAL,
     INTRO,
     PLAYING,
     FINISHED
+}
+
+@Composable
+private fun Indicator(szam: Int, modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(1f) }
+
+    LaunchedEffect(szam) {
+        progress.snapTo(1f)
+        progress.animateTo(0f, tween(3000, easing = LinearEasing))
+    }
+
+    Box(modifier = modifier.size(160.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { progress.value },
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFFE5836D),
+            trackColor = Color(0xFFDBE8D3),
+            strokeWidth = 8.dp,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp
+        )
+        Text(
+            szam.toString(),
+            fontSize = 70.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF55734A)
+        )
+    }
 }
 
 @Composable
@@ -86,7 +125,7 @@ private fun PVASAT_End(num: Int, clickFun: () -> Unit) {
 
 @Composable
 fun PVASAT(
-    modifier: Modifier = Modifier.Companion,
+    modifier: Modifier = Modifier,
     onFinished: (finalScore: Int) -> Unit,
     onExit: () -> Unit
 ) {
@@ -131,7 +170,7 @@ fun PVASAT(
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
-                Text(current.toString(), fontSize = 50.sp)
+                Indicator(szam = current, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(modifier = Modifier.height(30.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -158,12 +197,7 @@ fun PVASAT(
                                 .aspectRatio(1.3f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (aktiv) {
-                                    if (kivalasztott == prev + current) {
-                                        Color.Green
-
-                                    } else {
-                                        Color.Red
-                                    }
+                                    MaterialTheme.colorScheme.primary
                                 } else
                                     MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = if (aktiv)
